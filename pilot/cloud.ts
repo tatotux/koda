@@ -18,10 +18,35 @@ export async function request(
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!r.ok)
-    throw Error(method + " " + endpoint.pathname + " HTTP " + r.status);
   const text = await r.text();
+  if (!r.ok)
+    throw Error(
+      method +
+        " " +
+        endpoint.pathname +
+        " HTTP " +
+        r.status +
+        reason(r, text)
+    );
   return text ? JSON.parse(text) : {};
+}
+// The short reason a provider gives for a refusal, so an operator can act on
+// it. Only the JSON "message" field (cut to 200 characters) and GitHub's
+// permission hint are used; the rest of the body is never copied.
+function reason(r: Response, text: string) {
+  let message = "";
+  try {
+    const m = JSON.parse(text)?.message;
+    if (typeof m === "string") message = m.replace(/\s+/g, " ").slice(0, 200);
+  } catch {}
+  const needs = (r.headers.get("x-accepted-github-permissions") || "")
+    .replace(/[^\w=,; -]/g, "")
+    .slice(0, 100);
+  const parts = [];
+  if (message) parts.push(message);
+  if (needs && (r.status === 403 || r.status === 404))
+    parts.push("the token needs " + needs);
+  return parts.length ? " (" + parts.join("; ") + ")" : "";
 }
 export function secret(name: string) {
   const value = process.env[name];

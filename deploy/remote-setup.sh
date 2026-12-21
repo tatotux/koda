@@ -170,7 +170,24 @@ if [ "$DO_SANDBOX" = 1 ]; then
     note "the labels ${LABELS[*]} and an issue labeled factory:ready."
   else
     if gh repo view "$SANDBOX" >/dev/null 2>&1; then
-      ok "repository exists"
+      if [ "$(gh repo view "$SANDBOX" --json isEmpty --jq .isEmpty)" = true ]; then
+        note "The repository exists but is empty, so there is no main branch to work on."
+        if confirm "Push examples/counter to $SANDBOX as its first commit?"; then
+          seed="$(mktemp -d)"
+          gh repo clone "$SANDBOX" "$seed" >/dev/null 2>&1 || die "Could not clone $SANDBOX"
+          cp -R examples/counter/. "$seed/"
+          git -C "$seed" checkout -q -B main
+          git -C "$seed" add .
+          git -C "$seed" commit -q -m "Initial counter"
+          git -C "$seed" push -q -u origin main
+          rm -rf "$seed"
+          ok "pushed main"
+        else
+          die "The sandbox needs a main branch. Push examples/counter to it, or pass --no-sandbox."
+        fi
+      else
+        ok "repository exists"
+      fi
     elif confirm "Create the private repository $SANDBOX with examples/counter?"; then
       seed="$(mktemp -d)"
       cp -R examples/counter/. "$seed/"
@@ -362,6 +379,29 @@ else
   ask_secret GITHUB_TOKEN "GITHUB_TOKEN (input hidden)"
 fi
 ok "settings.env is mode 600"
+# A fine-grained token is tied to chosen repositories, and a public repository
+# can be read with any token, so a wrong token would only fail later, at the
+# first write. Rewriting the label's own color changes nothing and needs the
+# same Issues permission as the factory's label changes. The token stays on
+# the host and is never printed.
+step "Checking that GITHUB_TOKEN can write to $SANDBOX"
+TOKEN_CHECK="$(remote bash -s -- "$SANDBOX" "$DIR" <<'CHECK' || true
+repo="$1"; dir="$2"
+token="$(sed -n 's/^GITHUB_TOKEN=//p' ~/"$dir"/settings.env | tail -1)"
+command -v curl >/dev/null || { echo "skip"; exit 0; }
+curl -s -m 20 -o /dev/null -w '%{http_code}' -X PATCH \
+  -H "Authorization: Bearer $token" -H "Accept: application/vnd.github+json" \
+  -d '{"color":"5319e7"}' "https://api.github.com/repos/$repo/labels/factory:ready"
+CHECK
+)"
+case "$TOKEN_CHECK" in
+  200) ok "the token can change labels (Issues: write)" ;;
+  401 | 403 | 404)
+    note "WARNING: GitHub answered $TOKEN_CHECK. The token cannot write to $SANDBOX, so the first run"
+    note "would fail with HTTP 403. Edit the token at https://github.com/settings/personal-access-tokens,"
+    note "add the repository $SANDBOX and give it Contents, Issues and Pull requests: Read and write." ;;
+  *) note "Could not check the token (${TOKEN_CHECK:-no answer}); skipped." ;;
+esac
 
 # 7. Start --------------------------------------------------------------------
 # The tilde is expanded on the host, not here.
