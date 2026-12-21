@@ -57,7 +57,9 @@ test("a failed QA job explains which job and which tests", async (t) => {
   const last = f.ticket.comments.at(-1)!;
   assert.equal(heading(last), "### ❌ Koda · QA (stage 6 of 11)");
   assert.match(last, /The `unit` job failed: ran 2 tests: 1 passed, 1 failed\./);
-  assert.match(last, /# fail 1/);
+  // The output tail shows the failing test whichever reporter node --test uses
+  // (TAP prints a "# fail 1" summary last, spec prints the failures last).
+  assert.match(last, /duplicates/);
   const count = f.ticket.comments.length;
   await assert.rejects(f.execute());
   // Earlier stages are not repeated; the new failure gets its own comment.

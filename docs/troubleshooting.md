@@ -81,6 +81,50 @@ through `FACTORY_MODEL`. A run that was in progress stops when the model changes
 ("Project settings changed during run"). Clear it and queue the issue again:
 `deploy/compose-live.sh exec -T koda rm -rf state/<project>/<KEY>`.
 
+## The first run fails with HTTP 403 on the issue
+
+Symptom: the run stops at the plan or implement stage and the dashboard shows
+`POST /repos/<owner>/<repo>/issues/1/assignees HTTP 403 (Resource not
+accessible by personal access token; the token needs issues=write)`.
+
+A fine-grained token only covers the repositories chosen when it was created.
+Reading a public repository works with any token, so `remote-setup.sh` and the
+repository page can look fine while every write is refused. Edit the token at
+https://github.com/settings/personal-access-tokens, add the sandbox repository
+and give it Contents, Issues and Pull requests: Read and write. The new
+permissions apply at once, with no new token string. Then retry the run from
+the dashboard. `remote-setup.sh` checks this and prints a warning.
+
+## A reinstall still shows the old runs
+
+The run state lives in the Docker volume `app_runs` (Compose names it after the
+`app` folder), not in `~/software-factory/state`. Replacing or moving the
+`software-factory` folder keeps the volume, so queueing an issue that already
+ran answers `{"accepted":false}` and the dashboard lists the old run. To start
+clean, stop the stack, keep a copy if you want one, and remove the volume:
+
+```sh
+~/software-factory/app/deploy/compose-live.sh down
+docker run --rm -v app_runs:/v -v "$PWD":/b alpine tar -C /v -cf /b/app_runs.tar .
+docker volume rm app_runs
+~/software-factory/app/deploy/compose-live.sh up -d
+```
+
+## The sandbox repository is empty
+
+A repository created on GitHub with no files has no `main` branch, so the
+clone in the implement stage fails. `remote-setup.sh` offers to push
+`examples/counter` to it. By hand, push the contents of `examples/counter` to
+`main`.
+
+## `docker compose up --build` fails with "parent snapshot ... does not exist"
+
+Seen when rebuilding an image that already exists, on a host whose Docker uses
+the containerd image store: `failed to prepare extraction snapshot ... parent
+snapshot sha256:... does not exist: not found`. It is a Docker cache problem,
+not a Koda one. Run the same `compose-live.sh up -d --build` again; the second
+build succeeds.
+
 ## Checking what is exposed
 
 - Published ports: `docker ps --format '{{.Names}} {{.Ports}}'`. Expect the LAN
