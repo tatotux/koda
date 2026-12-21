@@ -35,10 +35,11 @@ test("GitHub Issues from ready label through verified release", async (t) => {
     f.ticket.labels.map((l: any) => l.name),
     ["enhancement", "factory:done"]
   );
-  assert.deepEqual(f.ticket.comments, ["Pull request opened: fixture"]);
+  assert.equal(f.ticket.comments.length, 11);
+  assert.match(f.ticket.comments[3], /opened a pull request into `main`: fixture/);
   assert.deepEqual(await tracker(f.c).queue(), []);
   await f.execute();
-  assert.equal(f.ticket.comments.length, 1);
+  assert.equal(f.ticket.comments.length, 11);
 });
 
 test("GitHub Issues stops on a failed check", async (t) => {

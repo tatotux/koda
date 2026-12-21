@@ -49,7 +49,7 @@ Copy `projects.example.json` to `projects.json` (ignored by Git) and set your tr
 The example has one project per tracker:
 
 - **Jira** (`"tracker": "jira"`, the default): tickets come from a JQL query and move through Jira transitions.
-- **GitHub Issues** (`"tracker": "github"`): issues with a ready label (for example `factory:ready`) are picked up, and each workflow state is a label the factory swaps as the run advances. The factory assigns the issue to the token's account, comments with the pull request link and closes the issue when the release is done. It reuses the GitHub token from `gitSecret`.
+- **GitHub Issues** (`"tracker": "github"`): issues with a ready label (for example `factory:ready`) are picked up, and each workflow state is a label the factory swaps as the run advances. The factory assigns the issue to the token's account, posts a comment as each stage finishes (the plan, files changed, build and test results, review, QA, release, or why a stage failed) and closes the issue when the release is done. Comments are scrubbed of secrets, local paths and IP addresses before posting. It reuses the GitHub token from `gitSecret`.
 
 To set up a Linux host with Docker for a first GitHub Issues test over SSH, run `./deploy/remote-setup.sh user@host` from your workstation (add `--lan` to reach the dashboard on the local network without a tunnel). If something fails, see `docs/troubleshooting.md`; `deploy/server-setup.sh` prepares the host side, including the firewall.
 

@@ -40,7 +40,12 @@ export function run(
     child.on("close", (code) => {
       clearTimeout(timer);
       if (code !== 0 || reason)
-        reject(Error(args[0] + " failed " + (reason || code) + " " + err));
+        reject(
+          Object.assign(
+            Error(args[0] + " failed " + (reason || code) + " " + err),
+            { output: Buffer.concat(out).toString().slice(-4000) }
+          )
+        );
       else resolve(Buffer.concat(out));
     });
     child.stdin.on("error", () => {});
@@ -88,9 +93,9 @@ export async function check(
   const results: any[] = [];
   for (const job of c[group]) {
     const started = Date.now();
-    const output = demo
-      ? await run(cwd, job.argv)
-      : await run(
+    const output = await (demo
+      ? run(cwd, job.argv)
+      : run(
           cwd,
           [
             "docker",
@@ -129,7 +134,12 @@ export async function check(
           {},
           archive,
           job.timeoutMs
-        );
+        )
+    ).catch((e: any) => {
+      // Name the failed job so the ticket comment can say which one.
+      e.job = job.name;
+      throw e;
+    });
     results.push({
       name: job.name,
       ms: Date.now() - started,

@@ -108,11 +108,35 @@ How it behaves:
 - **Discovery:** with `poll` on, Koda lists open issues that carry a start label, oldest first. Adding the start label is the opt-in. Pull requests and issues labeled `koda-slack` are skipped, as with Jira.
 - **Reading:** the issue title is the summary and the body is the description. Write measurable acceptance criteria in the body. It needs at least 30 characters.
 - **Moving:** Koda replaces the status label in one request and keeps every other label. An issue with two status labels, or none, stops the run. To stop a run by hand, remove its status label.
-- **Assigning and commenting:** when work starts the issue is assigned to the token's account. When the pull request opens, Koda comments with its link.
+- **Assigning:** when work starts the issue is assigned to the token's account.
+- **Progress comments:** Koda posts one comment on the issue as each stage finishes, so anyone who opens the issue can follow the run. See "Progress comments on the issue" below.
 - **Closing:** at the end Koda sets the done label and closes the issue as completed. A closed issue that still has a start label is never picked up.
 - **Slack intake** works the same way and creates a GitHub issue with the start label.
 
 GitHub creates a missing label the first time Koda sets it. Create the labels yourself first if you want colors and descriptions.
+
+### Progress comments on the issue
+
+Each stage that finishes adds one comment to the issue, headed with the stage and its number, for example `✅ Koda · QA (stage 6 of 11)`:
+
+| Stage | What the comment shows |
+| --- | --- |
+| Plan | The plan the model wrote for the issue |
+| Implement | Branch, commit, and a table of changed files with lines added and removed |
+| Build | Each build job, how long it took, test counts when the output has them, and the last lines of output |
+| Pull request | The pull request link |
+| Code review | The model's review summary |
+| QA | Test counts (for example "ran 4 tests, all passed"), each QA job, its last lines of output and the QA verdict |
+| Release notes | The release notes |
+| Approval | That the release waits for a person or a release window (posted once), and later that it was approved |
+| Merge, Deploy | The merged commit, and that it was deployed and the smoke checks passed |
+| Done | Pull request, merged commit and total time |
+
+When a stage fails, a `❌` comment names the stage and the reason. For a failed build or QA job it names the job, gives the test counts and shows the last lines of its output. Retrying the run does not repeat comments for stages that already passed.
+
+Before anything is posted, Koda removes the values of the secrets the project names (`gitSecret`, `modelSecret`, `issuesSecret`, `jiraSecret`, the Slack webhook), common token formats, `NAME=value` pairs whose name says secret, token or password, credentials in URLs, local paths (the run folder and home folders), private host names, IP addresses and email addresses. Model text is shown as a quote, with mentions and images neutralised. Still treat issue comments as public: keep secrets out of build and test output.
+
+Comments are best effort: if one cannot be posted, the run goes on and `run.json` records `comment failed <stage>`. Set `"progressComments": false` on a project to post only the pull request link, as earlier versions did. Jira projects do not get progress comments yet.
 
 The token needs access to the repository only. A fine-grained token needs Contents (read and write), Pull requests (read and write) and Issues (read and write). Metadata (read) is added automatically. A classic token needs the `repo` scope.
 

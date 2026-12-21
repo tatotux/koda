@@ -14,6 +14,7 @@ import { tracker, trackerName } from "../pilot/tracker.ts";
 import { issuesApi } from "../pilot/issues.ts";
 import { decide, sourcePath, edit, editable } from "../pilot/agent.ts";
 import { repository, check, archive, run } from "./jobs.ts";
+import { stageComment, scrub, changedFiles, type Note } from "./progress.ts";
 
 // Strings in the projects file may hold ${FACTORY_NAME} placeholders, filled
 // from the environment, so settings such as the model live in settings.env.
@@ -134,6 +135,38 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
     save("checkpoint");
     await notify(stage);
   };
+  // Progress comments on the ticket (GitHub Issues). They are best effort:
+  // a comment that cannot be posted never stops a delivery.
+  const progress =
+    c.progressComments !== false && typeof board.comment === "function";
+  s.told ??= {};
+  let began = Date.now();
+  const hidden = () => ({
+    secrets: [
+      c.gitSecret,
+      c.modelSecret,
+      c.issuesSecret,
+      c.jiraSecret,
+      c.slack?.webhookEnv || "SLACK_WEBHOOK_URL",
+    ]
+      .filter(Boolean)
+      .map((name: string) => process.env[name] ?? ""),
+    paths: [s.cwd, dir, root],
+  });
+  const tell = async (id: string, note: Note) => {
+    if (!progress || s.told[id]) return;
+    try {
+      const body = scrub(
+        stageComment(s, c, { took: Date.now() - began, ...note }),
+        hidden()
+      );
+      await board.comment(key, body.slice(0, 60000));
+      s.told[id] = new Date().toISOString();
+      save("comment " + id);
+    } catch {
+      save("comment failed " + id);
+    }
+  };
   const verify = async () => {
     const p = await pr.read(s.pr.id);
     if (
@@ -159,6 +192,7 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
   try {
     delete s.error;
     while (s.stage !== "done") {
+      began = Date.now();
       save("start");
       const ticket = await board.issue(key);
       if (
@@ -178,6 +212,7 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
             throw Error("Ticket is not ready");
           s.ticket = ticket;
           s.plan = (await decideStage("plan", {})).summary;
+          await tell("plan", { stage: "plan" });
           await next("implement");
           break;
         }
@@ -215,17 +250,23 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
           await git("commit", "-m", key + " " + ticket.title);
           s.sha = await git("rev-parse", "HEAD");
           s.diff = await git("diff", s.base, s.sha);
+          s.files = changedFiles(await git("diff", "--numstat", s.base, s.sha));
+          await tell("implement:" + s.sha, { stage: "implement" });
           await next("build");
           break;
         }
         case "build":
           s.build = await check(c, s.cwd, s.sha, "build", demo);
+          await tell("build:" + s.sha, { stage: "build" });
           await next("publish");
           break;
         case "publish":
           await git("push", "origin", s.sha + ":refs/heads/" + s.branch);
           s.pr = await pr.open(s.branch, key + " " + ticket.title, s.plan);
-          if (board.comment && s.announced !== s.pr.url) {
+          if (progress) {
+            await tell("publish:" + s.pr.url, { stage: "publish" });
+            s.announced = s.pr.url;
+          } else if (board.comment && s.announced !== s.pr.url) {
             await board.comment(key, "Pull request opened: " + s.pr.url);
             s.announced = s.pr.url;
           }
@@ -237,6 +278,7 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
             await decideStage("review", { diff: s.diff, build: s.build })
           ).summary;
           await board.move(key, [states.working], states.ready);
+          await tell("review:" + s.sha, { stage: "review" });
           await next("qa");
           break;
         case "qa":
@@ -274,6 +316,7 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
           ).summary;
           await live();
           await board.move(key, [states.testing], states.passed);
+          await tell("qa:" + s.sha, { stage: "qa" });
           await next("release");
           break;
         case "release":
@@ -288,19 +331,30 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
               diff: s.diff,
             })
           ).summary;
+          await tell("release:" + s.sha, { stage: "release" });
           await next("approval");
           break;
         case "approval":
           if (c.releaseAfter && !(Date.parse(c.releaseAfter) <= Date.now())) {
             await notify("scheduled");
+            await tell("scheduled:" + s.sha + ":" + c.releaseAfter, {
+              stage: "approval",
+              outcome: "waiting",
+              extra: { until: c.releaseAfter },
+            });
             save("scheduled");
             return s;
           }
           if (c.autoRelease !== true && s.approved !== s.sha) {
             await notify("waiting");
+            await tell("waiting:" + s.sha, {
+              stage: "approval",
+              outcome: "waiting",
+            });
             save("waiting");
             return s;
           }
+          await tell("approval:" + s.sha, { stage: "approval" });
           await next("merge");
           break;
         case "merge": {
@@ -316,6 +370,7 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
               s.merged = s.sha;
             }
           }
+          await tell("merge:" + s.merged, { stage: "merge" });
           await next("deploy");
           break;
         }
@@ -350,11 +405,13 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
             save("rolled back");
             throw e;
           }
+          await tell("deploy:" + s.merged, { stage: "deploy" });
           await next("close");
           break;
         }
         case "close":
           await board.move(key, [states.passed], states.done);
+          await tell("close:" + s.merged, { stage: "close" });
           await next("done");
           break;
         default:
@@ -364,7 +421,19 @@ export async function deliver(root: string, c: any, key: string, demo = false) {
     return s;
   } catch (e: any) {
     s.error = e.message;
+    const rolledBack = s.events.at(-1)?.event === "rolled back";
     await notify("failed");
+    const failures = s.events.filter((x: any) => x.event === "failed").length;
+    await tell("failed:" + s.stage + ":" + failures, {
+      stage: s.stage,
+      outcome: "failed",
+      extra: {
+        reason: e.message,
+        job: e.job,
+        output: e.output,
+        rolledBack,
+      },
+    });
     save("failed");
     throw e;
   }
