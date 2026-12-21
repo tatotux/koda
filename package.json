@@ -1,0 +1,17 @@
+{
+  "name": "koda",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "workspaces": [
+    "pilot",
+    "koda"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "demo": "node examples/demo.ts",
+    "start": "node koda/server.ts"
+  }
+}

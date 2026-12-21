@@ -1,0 +1,12 @@
+# Local runtime, state and secrets
+node_modules/
+runtime/
+state/
+releases/
+projects.json
+settings.env
+.env
+.env.*
+*.tar
+*.log
+.DS_Store

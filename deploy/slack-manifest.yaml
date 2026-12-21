@@ -1,0 +1,17 @@
+display_information:
+  name: Koda
+features:
+  bot_user:
+    display_name: Koda
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - reactions:read
+      - channels:history
+      - chat:write
+settings:
+  socket_mode_enabled: true
+  event_subscriptions:
+    bot_events:
+      - reaction_added

@@ -1,0 +1,7 @@
+.env*
+releases/
+.git/
+state/
+runtime/
+node_modules/
+projects.json

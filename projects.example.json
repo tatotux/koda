@@ -1,0 +1,113 @@
+[
+  {
+    "name": "counter",
+    "projectKey": "LAB",
+    "poll": false,
+    "slack": {
+      "enabled": false,
+      "webhookEnv": "SLACK_WEBHOOK_URL",
+      "reactions": {
+        "enabled": false,
+        "team": "TEXAMPLE",
+        "channel": "CEXAMPLE",
+        "creators": ["UCREATOR"],
+        "implementers": ["UIMPLEMENTER"],
+        "ticket": "memo",
+        "implement": "hammer_and_wrench",
+        "issueType": "Task",
+        "reply": true
+      }
+    },
+    "jql": "project = LAB AND status in ('To Do','Backlog') AND labels = factory ORDER BY created ASC",
+    "jira": "https://example.atlassian.net",
+    "jiraAccountId": "replace-with-verified-account-id",
+    "jiraSecret": "JIRA_LOGIN",
+    "provider": "github",
+    "api": "https://api.github.com",
+    "repo": "example/counter",
+    "remote": "https://github.com/example/counter.git",
+    "gitSecret": "GITHUB_TOKEN",
+    "base": "main",
+    "roots": ["src", "tests"],
+    "extensions": ["ts", "tsx", "js", "jsx", "mjs", "mts"],
+    "modelUrl": "https://api.openai.com/v1/chat/completions",
+    "model": "replace-with-json-capable-model",
+    "modelSecret": "MODEL_TOKEN",
+    "maxContext": 100000,
+    "states": {
+      "start": ["Backlog", "To Do"],
+      "working": "In Progress",
+      "ready": "Ready for QA",
+      "testing": "In QA",
+      "passed": "Ready for Prod",
+      "done": "Done"
+    },
+    "build": [
+      {
+        "name": "compile",
+        "image": "node:24-bookworm",
+        "network": true,
+        "argv": ["sh", "-ec", "npm ci && npm run build"]
+      }
+    ],
+    "qa": [
+      {
+        "name": "unit",
+        "image": "node:24-bookworm",
+        "network": true,
+        "argv": ["sh", "-ec", "npm ci && npm test"]
+      }
+    ],
+    "autoRelease": false,
+    "deploy": ["node", "/app/deploy/publish.ts", "deploy"],
+    "smoke": ["node", "/app/deploy/publish.ts", "smoke"],
+    "rollback": ["node", "/app/deploy/publish.ts", "rollback"]
+  },
+  {
+    "name": "counter-issues",
+    "tracker": "github",
+    "projectKey": "ISSUE",
+    "poll": false,
+    "issuesLogin": "replace-with-your-github-login",
+    "provider": "github",
+    "api": "https://api.github.com",
+    "repo": "example/counter",
+    "remote": "https://github.com/example/counter.git",
+    "gitSecret": "GITHUB_TOKEN",
+    "base": "main",
+    "roots": ["src"],
+    "extensions": ["ts"],
+    "modelUrl": "https://api.openai.com/v1/chat/completions",
+    "model": "replace-with-json-capable-model",
+    "modelSecret": "MODEL_TOKEN",
+    "maxContext": 100000,
+    "states": {
+      "start": ["factory:ready"],
+      "working": "factory:in-progress",
+      "ready": "factory:review",
+      "testing": "factory:qa",
+      "passed": "factory:approved",
+      "done": "factory:done"
+    },
+    "build": [
+      {
+        "name": "syntax",
+        "image": "node:24-bookworm",
+        "network": false,
+        "argv": ["node", "-e", "import('./src/count.ts')"]
+      }
+    ],
+    "qa": [
+      {
+        "name": "unit",
+        "image": "node:24-bookworm",
+        "network": false,
+        "argv": ["node", "--test", "src/count.test.ts"]
+      }
+    ],
+    "autoRelease": false,
+    "deploy": ["node", "/app/deploy/publish.ts", "deploy"],
+    "smoke": ["node", "/app/deploy/publish.ts", "smoke"],
+    "rollback": ["node", "/app/deploy/publish.ts", "rollback"]
+  }
+]

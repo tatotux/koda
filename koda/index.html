@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Koda · Delivery runs</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #101822;
+      color: #e6edf5;
+      max-width: 1080px;
+      margin: 5vh auto;
+      padding: 0 5%;
+      font: 16px/1.5 system-ui;
+    }
+    header,
+    .row,
+    form {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 32px;
+      letter-spacing: -1px;
+    }
+    small,
+    code {
+      color: #9cb2c9;
+    }
+    b {
+      color: #67e3bb;
+    }
+    article {
+      background: #192636;
+      border: 1px solid #304458;
+      padding: 20px;
+      margin: 16px 0;
+      border-radius: 12px;
+    }
+    input,
+    button,
+    select {
+      border: 1px solid #485a71;
+      background: #152132;
+      color: inherit;
+      padding: 10px;
+      border-radius: 6px;
+    }
+    button {
+      cursor: pointer;
+      background: #76e2bc;
+      color: #092c27;
+      font-weight: bold;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+    }
+    summary {
+      cursor: pointer;
+      color: #abc4df;
+    }
+    progress {
+      width: 100%;
+      accent-color: #76e2bc;
+      margin: 12px 0;
+    }
+    #msg {
+      color: #ffbf85;
+    }
+  </style>
+  <header>
+    <h1>Koda <small>/ Delivery runs</small></h1>
+    <form id="login">
+      <input type="password" placeholder="Access token" required /><button>
+        Connect
+      </button>
+    </form>
+  </header>
+  <form id="launch" style="display: none">
+    <select></select
+    ><input placeholder="ABC-123" required /><button>Queue ticket</button>
+  </form>
+  <p id="msg"></p>
+  <section></section>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    let token = "";
+    const node = (parent, tag, text) => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      parent.append(el);
+      return el;
+    };
+    async function api(path = "/runs", sha = "") {
+      const r = await fetch(path, {
+        method: path === "/runs" ? "GET" : "POST",
+        headers: { Authorization: "Bearer " + token, "X-Commit": sha },
+      });
+      if (!r.ok) throw Error("Request failed (" + r.status + ")");
+      return r.json();
+    }
+    async function action(project, key, verb, sha) {
+      try {
+        await api("/runs/" + project + "/" + key + "/" + verb, sha);
+        await refresh();
+      } catch (e) {
+        $("#msg").textContent = e.message;
+      }
+    }
+    async function refresh() {
+      try {
+        const data = await api();
+        $("#msg").textContent = [
+          data.active ? "Running " + data.active : "Idle",
+          data.queue.length + " queued",
+          ...Object.values(data.errors),
+        ].join(" · ");
+        if (data.projects.length && !$("select").children.length) {
+          $("#launch").style.display = "flex";
+          data.projects.forEach((p) => node($("select"), "option", p));
+        }
+        const area = $("section");
+        const opened = [...document.querySelectorAll("details")].map(
+          (d) => d.open
+        );
+        area.replaceChildren();
+        if (!data.runs.length) node(area, "p", "No runs yet.");
+        data.runs.forEach((r, i) => {
+          const card = node(area, "article", ""),
+            row = node(card, "div", "");
+          row.className = "row";
+          node(row, "strong", r.project + " / " + r.key);
+          node(row, "code", r.sha?.slice(0, 12) || "No commit");
+          node(row, "b", r.error ? "Failed · " + r.stage : r.stage);
+          const bar = node(card, "progress", "");
+          bar.max = 11;
+          bar.value = [
+            "plan",
+            "implement",
+            "build",
+            "publish",
+            "review",
+            "qa",
+            "release",
+            "approval",
+            "merge",
+            "deploy",
+            "close",
+            "done",
+          ].indexOf(r.stage);
+          const details = node(card, "details", "");
+          details.open = opened[i] || false;
+          node(
+            details,
+            "summary",
+            new Date(r.events.at(-1).time).toLocaleString() + " · Evidence"
+          );
+          node(
+            details,
+            "pre",
+            [
+              r.pr,
+              r.error,
+              r.review,
+              r.verdict,
+              r.notes,
+              r.digest,
+              ...r.jobs.map((j) => j.name + " " + j.ms + "ms"),
+              ...r.events.map((e) => e.time + "  " + e.event + "  " + e.stage),
+            ]
+              .filter(Boolean)
+              .join("\n")
+          );
+          if (
+            data.projects.includes(r.project) &&
+            (r.error || r.stage === "approval")
+          ) {
+            const verb = r.error ? "retry" : "approve";
+            node(
+              card,
+              "button",
+              verb === "retry" ? "Retry stage" : "Approve " + r.sha.slice(0, 12)
+            ).onclick = () => action(r.project, r.key, verb, r.sha);
+          }
+        });
+      } catch (e) {
+        $("#msg").textContent = e.message;
+      }
+    }
+    $("#login").onsubmit = (e) => {
+      e.preventDefault();
+      token = $("#login input").value;
+      $("#login input").value = "";
+      refresh();
+    };
+    $("#launch").onsubmit = (e) => {
+      e.preventDefault();
+      action($("select").value, $("#launch input").value, "start");
+    };
+    setInterval(() => {
+      if (token) refresh();
+    }, 10000);
+  </script>
+</html>

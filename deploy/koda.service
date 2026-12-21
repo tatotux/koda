@@ -1,0 +1,16 @@
+[Unit]
+Description=Koda delivery dashboard
+After=network.target
+[Service]
+WorkingDirectory=%h/software-factory/app
+Environment=PATH=%h/software-factory/runtime/bin:/usr/bin:/bin
+Environment=STATE_DIR=%h/software-factory/state
+Environment=PROJECTS=deploy/empty.json
+EnvironmentFile=-%h/software-factory/settings.env
+ExecStart=%h/software-factory/runtime/bin/node koda/server.ts
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=yes
+[Install]
+WantedBy=default.target

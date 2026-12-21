@@ -1,0 +1,11 @@
+{
+  "name": "delivery-tools",
+  "owner": { "name": "Delivery maintainers" },
+  "plugins": [
+    {
+      "name": "delivery",
+      "source": "./plugins/delivery",
+      "description": "Plan, implement, review, verify and release a ticket."
+    }
+  ]
+}

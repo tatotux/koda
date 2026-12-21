@@ -1,0 +1,5 @@
+[
+  {"name":"lint","image":"node:24-bookworm","network":true,"argv":["sh","-ec","npm ci && npm run lint"]},
+  {"name":"test","image":"node:24-bookworm","network":true,"argv":["sh","-ec","npm ci && npm test"],"retries":1},
+  {"name":"build","needs":["lint","test"],"image":"node:24-bookworm","network":true,"argv":["sh","-ec","npm ci && npm run build"]}
+]

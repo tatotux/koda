@@ -1,0 +1,5 @@
+{
+  "name": "delivery",
+  "version": "1.0.0",
+  "description": "Independent delivery checks for Git repositories."
+}

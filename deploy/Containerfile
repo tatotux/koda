@@ -1,0 +1,10 @@
+FROM docker:28-cli AS cli
+FROM node:24-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git && rm -rf /var/lib/apt/lists/*
+COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
+WORKDIR /app
+COPY --chown=node:node . .
+RUN mkdir -p /app/state && chown node:node /app/state
+USER node
+ENV BIND=0.0.0.0 PROJECTS=deploy/empty.json
+CMD ["node","koda/server.ts"]

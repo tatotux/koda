@@ -1,0 +1,9 @@
+services:
+  koda:
+    environment:
+      PROJECTS: /app/projects.json
+    env_file: ${FACTORY_ENV_FILE:-.env.live}
+    group_add: ["${DOCKER_GID:-999}"]
+    volumes:
+      - ./projects.json:/app/projects.json:ro
+      - /var/run/docker.sock:/var/run/docker.sock
