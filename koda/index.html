@@ -120,8 +120,11 @@
       try {
         const data = await api();
         $("#msg").textContent = [
-          data.active ? "Running " + data.active : "Idle",
+          data.draining
+            ? "Update in progress · queue paused"
+            : data.active ? "Running " + data.active : "Idle",
           data.queue.length + " queued",
+          ...(data.revision ? ["Build " + data.revision.slice(0, 10)] : []),
           ...Object.values(data.errors),
         ].join(" · ");
         if (data.projects.length && !$("select").children.length) {
