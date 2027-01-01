@@ -1,6 +1,6 @@
-FROM docker:29-cli AS cli
-FROM node:24-alpine3.25 AS node
-FROM alpine:3.25
+FROM docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS cli
+FROM node:24-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS node
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates git libstdc++ \
     && addgroup -g 1000 node && adduser -D -u 1000 -G node node
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
