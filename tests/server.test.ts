@@ -12,7 +12,7 @@ test(
     const root = mkdtempSync(join(tmpdir(), "koda-"));
     const port = String(20000 + Math.floor(Math.random() * 20000));
     const proc = spawn(process.execPath, ["koda/server.ts"], {
-      env: { STATE_DIR: root, PORT: port, PROJECTS: "deploy/empty.json" },
+      env: { KODA_REVISION: "a".repeat(40), STATE_DIR: root, PORT: port, PROJECTS: "deploy/empty.json" },
     });
     t.after(() => {
       proc.kill();
@@ -31,6 +31,17 @@ test(
         .status,
       404
     );
+    const drain = url + "/maintenance/drain";
+    assert.equal((await fetch(drain, { method: "POST" })).status, 401);
+    assert.equal((await fetch(drain, { headers })).status, 404);
+    const pause = await (await fetch(drain, { headers, method: "POST" })).json();
+    assert.equal(pause.draining, true);
+    assert.ok(pause.pausedUntil > Date.now() && pause.pausedUntil <= Date.now() + 120_000);
+    const status = await (await fetch(url + "/runs", { headers })).json();
+    assert.equal(status.revision, "a".repeat(40));
+    assert.equal(status.draining, true);
+    const resume = await fetch(url + "/maintenance/resume", { headers, method: "POST" });
+    assert.equal((await resume.json()).draining, false);
     assert.match(await (await fetch(url)).text(), /Delivery runs/);
   }
 );

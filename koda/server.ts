@@ -84,6 +84,11 @@ function list() {
 }
 let active = "",
   scanning = false;
+// Durable queue markers survive a restart. Stop consuming them during handoff.
+// An abandoned handoff must not leave a healthy instance paused indefinitely.
+let pausedUntil = 0;
+const draining = () => Date.now() < pausedUntil;
+let processingReactions = () => false;
 const errors = new Map();
 function enqueue(p: any, key: string, action: string, sha?: string) {
   const dir = location(root, p, key);
@@ -124,7 +129,7 @@ function pending() {
   return tasks.sort((a, b) => a.time.localeCompare(b.time));
 }
 async function work() {
-  if (active) return;
+  if (active || draining()) return;
   const task = pending()[0];
   if (!task) return;
   const { p, key, marker } = task;
@@ -140,7 +145,7 @@ async function work() {
   }
 }
 async function poll() {
-  if (scanning) return;
+  if (scanning || draining()) return;
   scanning = true;
   try {
     for (const p of projects) {
@@ -191,9 +196,25 @@ const server = createServer((req, res) => {
   if (got.length !== expected.length || !timingSafeEqual(got, expected))
     return end(401, { error: "Unauthorized" });
   try {
+    if (req.method === "POST" && ["/maintenance/drain", "/maintenance/resume"].includes(req.url || "")) {
+      // Require both dashboard authentication and a local connection.
+      if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress || ""))
+        return end(403, { error: "Local requests only" });
+      if (req.url === "/maintenance/drain") {
+        if (active || scanning || processingReactions() || pending().length)
+          return end(409, { error: "Busy" });
+        pausedUntil = Date.now() + 120_000;
+      } else {
+        pausedUntil = 0;
+      }
+      return end(200, { draining: draining(), pausedUntil });
+    }
     if (req.method === "GET" && req.url === "/runs")
       return end(200, {
         active,
+        draining: draining(),
+        revision: /^[a-f0-9]{40}$/.test(process.env.KODA_REVISION || "")
+          ? process.env.KODA_REVISION : null,
         projects: projects.map((p) => p.name),
         queue: pending().map((t) => t.p.name + "/" + t.key),
         errors: Object.fromEntries(errors),
@@ -223,7 +244,7 @@ server.listen(
   process.env.BIND || "127.0.0.1",
   () => {
     console.log("Delivery dashboard listening");
-    listen(root, projects, enqueue, errors);
+    processingReactions = listen(root, projects, enqueue, errors, draining);
     setInterval(work, 1000);
     setInterval(
       poll,

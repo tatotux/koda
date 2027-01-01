@@ -272,20 +272,21 @@ export function inbox(
       busy = false;
     }
   }
-  return { accept, drain };
+  return { accept, drain, isBusy: () => busy || pending.size > 0 };
 }
 export function listen(
   root: string,
   projects: any[],
   enqueue: (p: any, key: string, action: string) => boolean,
-  errors: Map<any, any>
+  errors: Map<any, any>,
+  paused = () => false
 ) {
   const enabled = routes(projects);
-  if (!enabled.length) return;
+  if (!enabled.length) return () => false;
   const events = inbox(root, enabled, enqueue);
   const warn = (message: string) => errors.set("Slack reactions", message);
   setInterval(
-    () => events.drain(warn).catch(() => warn("Cannot process Slack inbox")),
+    () => !paused() && events.drain(warn).catch(() => warn("Cannot process Slack inbox")),
     2000
   );
   async function connect() {
@@ -323,4 +324,5 @@ export function listen(
     setTimeout(connect, 15000);
   }
   connect();
+  return events.isBusy;
 }

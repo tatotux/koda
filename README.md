@@ -76,3 +76,21 @@ Keep the same Compose project name when upgrading to retain the state volume.
 The default projects file stays compatible with existing installations.
 Review changes before deploying. The live service has access to the Docker
 socket and should only run on a trusted host.
+
+### Pull-based updates on a private network
+
+A host timer can check the protected release branch and the successful push
+workflow for its exact commit without opening an inbound port. Build from a
+clean Git archive and pin the image to that SHA. Keep configuration outside
+the checkout. Set KODA_REVISION to the full commit ID to display it in the
+authenticated runs response.
+
+Immediately before replacing the container, send an authenticated POST to
+`/maintenance/drain` from loopback inside the container. A 409 response
+means work is still active or waiting. Retry on the next timer tick. A 200
+response pauses consumption for up to two minutes. New queue markers and
+Slack envelopes stay on the persistent volume. Keep that volume attached to
+the replacement. If the rollout stops before replacement, POST to
+`/maintenance/resume`. Verify the new revision and health, and keep the
+previous image for rollback. Never run an untrusted pull request on a host
+with Docker access.
