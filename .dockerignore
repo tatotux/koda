@@ -5,3 +5,5 @@ state/
 runtime/
 node_modules/
 projects.json
+
+settings.env

@@ -57,9 +57,8 @@ test("a failed QA job explains which job and which tests", async (t) => {
   const last = f.ticket.comments.at(-1)!;
   assert.equal(heading(last), "### ❌ Koda · QA (stage 6 of 11)");
   assert.match(last, /The `unit` job failed: ran 2 tests: 1 passed, 1 failed\./);
-  // The output tail shows the failing test whichever reporter node --test uses
-  // (TAP prints a "# fail 1" summary last, spec prints the failures last).
-  assert.match(last, /duplicates/);
+  // The demo pins TAP so the failure count survives output truncation.
+  assert.match(last, /# fail 1\b/);
   const count = f.ticket.comments.length;
   await assert.rejects(f.execute());
   // Earlier stages are not repeated; the new failure gets its own comment.
@@ -122,10 +121,10 @@ test("scrub removes secrets, private addresses and local paths", () => {
     "https://user:pass@example.org/repo.git",
     "https://hooks.slack.com/services/T1/B2/C3",
     "a".repeat(64),
-    "ssh server@192.168.68.64:8787 and fe80:0:0:0:1:2:3:4",
-    "mail euribe@example.com",
-    "cat /home/eduardo/software-factory/settings.env",
-    "open /var/home/eduardo/workspace and myserver.local",
+    "ssh demo@192.168.0.42:8080 and fe80:0:0:0:1:2:3:4",
+    "mail learner@example.com",
+    "cat /home/exampleuser/demo-project/settings.env",
+    "open /var/home/exampleuser/workspace and myserver.local",
     "/srv/runs/LAB-1/checkout-1/src/a.ts",
     "keep https://github.com/demo/counter/pull/2 and commit 0123456789abcdef0123456789abcdef01234567",
   ].join("\n");
@@ -146,9 +145,9 @@ test("scrub removes secrets, private addresses and local paths", () => {
     "a".repeat(64),
     "192.168",
     "fe80",
-    "euribe@",
+    "learner@",
     "/home/",
-    "eduardo",
+    "exampleuser",
     "myserver",
   ])
     assert.ok(!out.includes(leak), "leaked " + leak + "\n" + out);

@@ -65,3 +65,14 @@ See [docs/guide.md](docs/guide.md) for the full operator guide: remote install, 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+### Keep deployment settings outside the clone
+
+Use a clean checkout and an external configuration directory readable only by
+the operator. Start from projects.example.json. Set FACTORY_PROJECTS_FILE to
+the absolute path of your private projects.json and FACTORY_ENV_FILE to the
+absolute path of your settings.env before running deploy/compose-live.sh.
+Keep the same Compose project name when upgrading to retain the state volume.
+The default projects file stays compatible with existing installations.
+Review changes before deploying. The live service has access to the Docker
+socket and should only run on a trusted host.
