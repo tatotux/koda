@@ -30,6 +30,19 @@ Every step is checkpointed in `state/`, so a failed stage can be retried without
 | `examples/` | Self-contained lab with fixtures and a sample CI pipeline |
 | `tests/` | Node test runner suite |
 
+## Controller image
+
+The production controller uses Node 24 on Alpine 3.25, Git, and Docker CLI 29.
+It runs as UID 1000 and has no npm, npx or Bash. Use a job image with the
+tools your pipeline needs. Controller-side hooks must use the installed
+tools or a custom image. To test the runtime without exposing your host
+Docker socket or credentials, run:
+
+```sh
+docker build -f deploy/Containerfile -t koda-check .
+docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges koda-check node --test 'tests/*.test.ts'
+```
+
 ## Quick start
 
 Requires Node.js 22.18+ (24 recommended) and Git. No npm packages are needed.
