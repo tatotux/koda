@@ -62,10 +62,18 @@ export async function lab(
     model: "fixture",
     autoRelease: fault !== "approval",
     build: [
-      { name: "syntax", argv: [process.execPath, "--check", "src/count.ts"] },
+      {
+        name: "syntax",
+        argv: [
+          process.execPath,
+          "--experimental-vm-modules",
+          "-e",
+          "const code = require('node:fs').readFileSync('src/count.ts','utf8'); new (require('node:vm').SourceTextModule)(require('node:module').stripTypeScriptTypes(code));",
+        ],
+      },
     ],
     qa: [
-      { name: "unit", argv: [process.execPath, "--test", "src/count.test.ts"] },
+      { name: "unit", argv: [process.execPath, "--test", "--test-reporter=tap", "src/count.test.ts"] },
     ],
     deploy: [process.execPath, hook, "deploy"],
     smoke: [process.execPath, hook, fault === "smoke" ? "fail" : "smoke"],
